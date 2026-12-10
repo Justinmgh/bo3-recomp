@@ -14,6 +14,7 @@
     <key>MinimumOSVersion</key><string>16.0</string>
     <key>UIRequiredDeviceCapabilities</key><array><string>arm64</string><string>metal</string></array>
     <key>LSRequiresIPhoneOS</key><true/>
+    <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
     <key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>Icon-60@2x</string><string>Icon-60@3x</string></array></dict></dict>
     <key>CFBundleIcons~ipad</key><dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>Icon-60@2x</string><string>Icon-76</string><string>Icon-76@2x</string><string>Icon-83.5@2x</string></array></dict></dict>
     <key>UIApplicationShortcutItems</key><array>
