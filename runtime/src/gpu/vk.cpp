@@ -169,6 +169,10 @@ void VkCreateWindow(const char* title, int width, int height)
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
     flags |= SDL_WINDOW_FULLSCREEN;
 #endif
+#ifdef BO3_IOS
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+    flags |= SDL_WINDOW_FULLSCREEN;
+#endif
     g_vk.window = SDL_CreateWindow(title, width, height, flags);
 #ifdef __ANDROID__
     // no native window while the screen is off / the app is in the background: wait for it
@@ -181,6 +185,14 @@ void VkCreateWindow(const char* title, int width, int height)
     }
 #endif
     if (!g_vk.window) Fatal("SDL_CreateWindow failed: %s", SDL_GetError());
+    #ifdef BO3_IOS
+    if (!SDL_SetWindowFullscreen(g_vk.window, true))
+        LogWarn("vk: iOS fullscreen request failed: %s", SDL_GetError());
+    int ww = 0, wh = 0, pw = 0, ph = 0;
+    SDL_GetWindowSize(g_vk.window, &ww, &wh);
+    SDL_GetWindowSizeInPixels(g_vk.window, &pw, &ph);
+    Log("vk: iOS window %dx%d points, %dx%d pixels", ww, wh, pw, ph);
+    #endif
     SetAppIcon(g_vk.window);
     Log("vk: window %dx%d created", width, height);
 }
