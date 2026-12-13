@@ -4169,8 +4169,8 @@ static void AfterPresent()
         else if (menuMode) { menuMode = false; g_pendingScale = uint32_t(R(eff * 60)); }   // (switched off while in menu mode: back to the player's scale)
         else menuMode = false;
         // Dynamic resolution (ini dynamic_res=1 / BO3_DYNAMIC_RES=1): in a 3D scene the internal resolution follows the GPU, between 25 % and the
-        // player's choice, to hold about 30 fps: down a step when it runs under 27.5 fps with the GPU busy more than 18 ms a frame (at most every 8 s),
-        // up a step after 25 s of 29.5+ fps with the GPU under 11 ms. A change rebuilds the render targets (a short hitch), so it is slow on purpose.
+        // player's choice, tracking the selected 30/60/120 fps limit rather than a fixed 30 fps.
+        // Require GPU pressure before lowering resolution and headroom before raising it. Changes rebuild render targets, so keep the cooldowns.
         static const bool dyn = (ConfigValue("dynamic_res") == "1" || (getenv("BO3_DYNAMIC_RES") && *getenv("BO3_DYNAMIC_RES") == '1')) && !getenv("BO3_NO_DYNAMIC_RES");
         if (dyn && user > 0 && !menuMode && sceneFrames >= 60)
         {
@@ -4191,14 +4191,23 @@ static void AfterPresent()
                 for (int i = 0; i < 5; i++) if (std::fabs(steps[i] - cur) < std::fabs(steps[idx] - cur)) idx = i;
                 const float gpu = g_gpuFrameEma.load();
                 float want = 0;
-                if (fps < 27.5 && gpu > 18.0f && idx > 0 && since > 8) want = steps[std::max(0, idx - (fps < 8 ? 4 : fps < 15 ? 2 : 1))];   // (several steps at once when it crawls)
-                else if (fps >= 29.5 && gpu < 11.0f && since > 25 && framesInWindow >= 100 && idx < 4 && steps[idx + 1] <= user + 0.01f) want = steps[idx + 1];
+                const int targetHz = std::clamp(GpuFrameLimit(), 30, 120);
+                const float budgetMs = 1000.0f / float(targetHz);
+                // Keep the original 30 Hz thresholds; require stronger GPU pressure at higher targets.
+                const float downGpuMs = targetHz == 30 ? 18.0f : budgetMs * 0.80f;
+                const float upGpuMs = targetHz == 30 ? 11.0f : budgetMs * 0.55f;
+                if (fps < targetHz * (27.5 / 30.0) && gpu > downGpuMs && idx > 0 && since > 8)
+                    want = steps[std::max(0, idx - (fps < targetHz * (8.0 / 30.0) ? 4 : fps < targetHz * 0.5 ? 2 : 1))];
+                else if (fps >= targetHz * (29.5 / 30.0) && gpu > 0 && gpu < upGpuMs && since > 25 && framesInWindow >= 100 && idx < 4 && steps[idx + 1] <= user + 0.01f)
+                    want = steps[idx + 1];
+                // Do not increase scale in a downstep or exceed the player's selected upper bound.
+                if (want > user + 0.01f || (fps < targetHz * (27.5 / 30.0) && want >= cur)) want = 0;
                 if (want > 0)
                 {
                     g_dynScale = want;
                     g_pendingScale = uint32_t(R(want * 60));
                     lastChange = nowT;
-                    Log("renderer: dynamic resolution: %.1f fps, GPU %.0f ms -> x%g", fps, gpu, want);
+                    Log("renderer: dynamic resolution: %.1f/%d fps, GPU %.2f ms (budget %.2f ms) -> x%g", fps, targetHz, gpu, budgetMs, want);
                 }
             }
         }
