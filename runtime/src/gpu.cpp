@@ -1080,6 +1080,12 @@ GUEST_IMPORT(VdSwap)
     uint32_t widthPtr = STACK_ARG(8), heightPtr = STACK_ARG(9);
     const auto& mode = GuestDisplayMode();
     uint32_t w = widthPtr ? GuestRead32(widthPtr) : mode.width, h = heightPtr ? GuestRead32(heightPtr) : mode.height;
+    if (!mode.widescreen)
+    {
+        static std::atomic<unsigned> traceCount{0};
+        if (traceCount.load(std::memory_order_relaxed) < 4 && traceCount.fetch_add(1, std::memory_order_relaxed) < 4)
+            Log("aspect-trace: VdSwap %ux%u widthPtr=%08X heightPtr=%08X callers=%s", w, h, widthPtr, heightPtr, GuestBacktrace(ctx, 10).c_str());
+    }
     uint32_t o = 0;
     GuestWrite32(buf + o++ * 4, 0xC0000000 | (3u << 16) | (PM4_XE_SWAP << 8));   // type 3, 4 data dwords
     GuestWrite32(buf + o++ * 4, 0x53574150);                                     // 'SWAP'
@@ -1095,6 +1101,7 @@ GUEST_IMPORT(VdQueryVideoMode)
     uint32_t m = ARG(3);
     memset(g_base + m, 0, 0x30);
     const auto& mode = GuestDisplayMode();
+    if (!mode.widescreen) { static std::atomic<unsigned> n{0}; if (n.fetch_add(1, std::memory_order_relaxed) < 8) Log("aspect-trace: VdQueryVideoMode out=%08X callers=%s", m, GuestBacktrace(ctx, 10).c_str()); }
     GuestWrite32(m + 0x00, mode.width);
     GuestWrite32(m + 0x04, mode.height);
     GuestWrite32(m + 0x0C, mode.widescreen ? 1 : 0);
@@ -1109,7 +1116,12 @@ GUEST_IMPORT(VdQueryVideoMode)
     RETURN(0);
 }
 
-GUEST_IMPORT(VdQueryVideoFlags) { RETURN(GuestDisplayMode().widescreen ? 7 : 6); }   // widescreen | >=1024 wide | >=720 high
+GUEST_IMPORT(VdQueryVideoFlags)
+{
+    const auto& mode = GuestDisplayMode();
+    if (!mode.widescreen) { static std::atomic<unsigned> n{0}; if (n.fetch_add(1, std::memory_order_relaxed) < 8) Log("aspect-trace: VdQueryVideoFlags callers=%s", GuestBacktrace(ctx, 10).c_str()); }
+    RETURN(mode.widescreen ? 7 : 6);
+}
 
 // X_DISPLAY_INFO
 GUEST_IMPORT(VdGetCurrentDisplayInformation)
@@ -1117,6 +1129,7 @@ GUEST_IMPORT(VdGetCurrentDisplayInformation)
     uint32_t p = ARG(3);
     memset(g_base + p, 0, 0x58);
     const auto& mode = GuestDisplayMode();
+    if (!mode.widescreen) { static std::atomic<unsigned> n{0}; if (n.fetch_add(1, std::memory_order_relaxed) < 8) Log("aspect-trace: VdGetCurrentDisplayInformation out=%08X callers=%s", p, GuestBacktrace(ctx, 10).c_str()); }
     GuestWrite16(p + 0x00, uint16_t(mode.width));
     GuestWrite16(p + 0x02, uint16_t(mode.height));
     GuestWrite16(p + 0x44, uint16_t(mode.width));

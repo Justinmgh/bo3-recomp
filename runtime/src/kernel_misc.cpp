@@ -1,5 +1,7 @@
 // xboxkrnl: strings, debug output, exceptions, XEX module queries, config settings, CRT printf.
 #include "guest.h"
+#include "guest_display.h"
+#include <atomic>
 #include "loader.h"
 #include "stubs.h"
 #include "profiler.h"
@@ -371,6 +373,12 @@ GUEST_IMPORT(ExGetXConfigSetting)
     default: known = false; break;
     }
     if (!known) LogWarn("ExGetXConfigSetting(%u, %u) unknown, returning zeros", cat, id);
+    if (!GuestDisplayMode().widescreen && ((cat == 3 && (id == 9 || id == 10)) || (cat == 2 && id == 10)))
+    {
+        static std::atomic<unsigned> n{0};
+        if (n.fetch_add(1, std::memory_order_relaxed) < 16)
+            Log("aspect-trace: XConfig cat=%u id=%u value=%08X known=%d callers=%s", unsigned(cat), unsigned(id), v, int(known), GuestBacktrace(ctx, 10).c_str());
+    }
     if (len == 4) { data[0] = v >> 24; data[1] = v >> 16; data[2] = v >> 8; data[3] = v; }
     else if (len == 2) { data[0] = v >> 8; data[1] = v; }
     else data[0] = uint8_t(v);

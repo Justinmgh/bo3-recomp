@@ -7,6 +7,7 @@
 #include "stubs.h"
 #include "thread.h"
 
+#include <atomic>
 #include <cmath>
 #include <mutex>
 #include <unistd.h>
@@ -125,6 +126,7 @@ GUEST_IMPORT(XGetVideoMode)
     GuestWrite32(m + 0x10, 1);
     float hz = float(GpuFrameLimit());   // refresh rate the game sees (= frame rate limit)
     Log("XGetVideoMode: %ux%u widescreen=%d refresh %.0f Hz", mode.width, mode.height, int(mode.widescreen), hz);
+    if (!mode.widescreen) Log("aspect-trace: XGetVideoMode out=%08X callers=%s", m, GuestBacktrace(ctx, 10).c_str());
     uint32_t hzBits;
     memcpy(&hzBits, &hz, 4);
     GuestWrite32(m + 0x14, hzBits);
@@ -137,6 +139,7 @@ GUEST_IMPORT(XGetVideoMode)
 GUEST_IMPORT(XGetDisplaySize)  // (width*, height*)
 {
     const auto& mode = GuestDisplayMode();
+    if (!mode.widescreen) { static std::atomic<unsigned> n{0}; if (n.fetch_add(1, std::memory_order_relaxed) < 8) Log("aspect-trace: XGetDisplaySize callers=%s", GuestBacktrace(ctx, 10).c_str()); }
     if (ARG(3)) GuestWrite32(ARG(3), mode.width);
     if (ARG(4)) GuestWrite32(ARG(4), mode.height);
     RETURN(0);
