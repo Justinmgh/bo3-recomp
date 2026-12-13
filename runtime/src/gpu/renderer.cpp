@@ -2635,7 +2635,7 @@ void PrewarmStep()
         const double total = double(std::max<size_t>(s_pl.list.size(), 1));
         const double frac = std::clamp((double(idx) - double(s_pipeJobsPending.load() + s_jobsPending.load())) / total, 0.0, 1.0);
         char lb[64];
-        snprintf(lb, sizeof(lb), "PRECARGA DE SHADERS %d%%", int(frac * 100.0));
+        snprintf(lb, sizeof(lb), "PRECOMPILING SHADERS %d%%", int(frac * 100.0));
         OverlayBannerSet(lb);
     }
     if (idx >= s_pl.list.size() && (!PreloadMode() || (s_pipeJobsPending.load() == 0 && s_jobsPending.load() == 0)))
@@ -2762,7 +2762,7 @@ static void PreloadStep()
     const double total = double(std::max<size_t>(list.size(), 1));
     const double frac = std::clamp((double(idx) - double(pend)) / total, 0.0, 1.0);
     char lb[64];
-    snprintf(lb, sizeof(lb), "PRECARGA DE SHADERS %d%%", int(frac * 100.0));
+    snprintf(lb, sizeof(lb), "PRECOMPILING SHADERS %d%%", int(frac * 100.0));
     if (s_prewarmDone.load()) OverlayBannerSet(lb);   // (until then the general pre-build of the mode owns the banner)
     if (idx >= list.size() && pend == 0 && s_prewarmDone.load())
     {
