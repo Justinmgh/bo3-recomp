@@ -485,7 +485,7 @@ public:
         Pick p;
         p.path = path;
         p.folder = fs::is_directory(path);
-        p.name = fs::path(path).filename().string() + (p.folder ? " (carpeta)" : "");
+        p.name = fs::path(path).filename().string() + (p.folder ? " (folder)" : "");
         lastDir = (p.folder ? fs::path(path).parent_path() : fs::path(path).parent_path()).string();
         if (IsZip(path)) { p.zip = true; p.ok = true; picks[i] = p; return; }
         SetupProbe pr = SetupProbePath(path);
@@ -516,7 +516,7 @@ public:
         Pick p;
         p.path = path;
         p.folder = fs::is_directory(path);
-        p.name = fs::path(path).filename().string() + (p.folder ? " (carpeta)" : "");
+        p.name = fs::path(path).filename().string() + (p.folder ? " (folder)" : "");
         lastDir = fs::path(path).parent_path().string();
         if (IsZip(path)) p.zip = p.ok = true;
         else
