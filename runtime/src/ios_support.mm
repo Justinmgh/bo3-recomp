@@ -205,7 +205,7 @@ struct PadItem
         sq(dxp - ds, dyp, ds, PAD_DPAD_LEFT, "◀");
         sq(dxp + ds, dyp, ds, PAD_DPAD_RIGHT, "▶");
         items.push_back({ w / 2 - u * 1.2f, u * 0.8f, u * 0.8f, u * 0.375f, false, PAD_BACK, 0, "PUNT", 0xFFFFFF, 10 * s });
-        items.push_back({ w / 2 + u * 1.2f, u * 0.8f, u * 0.8f, u * 0.375f, false, PAD_START, 0, "MENÚ", 0xFFFFFF, 10 * s });
+        items.push_back({ w / 2 + u * 1.2f, u * 0.8f, u * 0.8f, u * 0.375f, false, PAD_START, 0, "MENU", 0xFFFFFF, 10 * s });
         down.assign(items.size(), false);
         return;
     }
@@ -560,8 +560,7 @@ static UIView* KeyRootView()
 
 static bool OptionsInSpanish()
 {
-    NSString* l = NSLocale.preferredLanguages.firstObject;
-    return l && [l hasPrefix:@"es"];
+    return ConfigValue("launcher_language") == "es";
 }
 
 // Liquid Glass (UIGlassEffect, iOS 26+) looked up at run time so the app still builds with older SDKs; the dark blur before iOS 26.
@@ -964,9 +963,9 @@ __attribute__((constructor)) static void ShortcutInit()
             ShortcutArrived(UrlKind(n.userInfo[UIApplicationLaunchOptionsURLKey]), true);   // (started by a bo3recomp:// URL from the Shortcuts app)
             // quick actions while the app is already running: the delegate method (added if SDL's delegate has none)
             // the home-screen quick actions also set from here: the static ones of the Info.plist were not shown on the user's phone
-            UIApplicationShortcutItem* zm = [[[UIApplicationShortcutItem alloc] initWithType:@"com.bo3recomp.shortcut.zm" localizedTitle:@"Zombies" localizedSubtitle:@"Iniciar en Zombies"
+            UIApplicationShortcutItem* zm = [[[UIApplicationShortcutItem alloc] initWithType:@"com.bo3recomp.shortcut.zm" localizedTitle:@"Zombies" localizedSubtitle:@"Start Zombies"
                                                                                         icon:[UIApplicationShortcutIcon iconWithType:UIApplicationShortcutIconTypePlay] userInfo:nil] autorelease];
-            UIApplicationShortcutItem* mp = [[[UIApplicationShortcutItem alloc] initWithType:@"com.bo3recomp.shortcut.mp" localizedTitle:@"Multijugador" localizedSubtitle:@"Iniciar en Multijugador"
+            UIApplicationShortcutItem* mp = [[[UIApplicationShortcutItem alloc] initWithType:@"com.bo3recomp.shortcut.mp" localizedTitle:@"Multiplayer" localizedSubtitle:@"Start Multiplayer"
                                                                                         icon:[UIApplicationShortcutIcon iconWithType:UIApplicationShortcutIconTypeContact] userInfo:nil] autorelease];
             [UIApplication sharedApplication].shortcutItems = @[ zm, mp ];
             id<UIApplicationDelegate> d = [UIApplication sharedApplication].delegate;
