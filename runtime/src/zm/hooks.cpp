@@ -4,6 +4,8 @@
 #include "guest.h"
 #include "guest_display.h"
 #include <cstring>
+#include <atomic>
+#include <cmath>
 #include "job_backoff.h"
 #include "live_hooks.h"
 #include "host_input.h"
@@ -62,6 +64,77 @@ PPC_FUNC(sub_824A0F18)
             GuestRead32(cfg + 12), GuestRead32(cfg + 16), double(aspect), GuestRead32(cfg + 32));
     }
 }
+
+namespace {
+float HudReadFloat(uint32_t address)
+{
+    const uint32_t bits = GuestRead32(address);
+    float v;
+    std::memcpy(&v, &bits, sizeof(v));
+    return v;
+}
+void HudWriteFloat(uint32_t address, float v)
+{
+    uint32_t bits;
+    std::memcpy(&bits, &v, sizeof(bits));
+    GuestWrite32(address, bits);
+}
+}
+
+// TU1 ZM screen-placement setup. The axis transforms at 822EE5D8,
+// 822EE6B8 and the rectangle transform at 822EE798 consume this structure.
+// Keep full/stretch alignment (+8/+12), physical viewport and edge anchors
+// unchanged. Only ordinary virtual-to-real Y and its inverse are adjusted.
+PPC_FUNC_IMPL(__imp__sub_822EE2E8);
+PPC_FUNC(sub_822EE2E8)
+{
+    const uint32_t placement = ctx.r3.u32;
+    const auto& mode = GuestDisplayMode();
+    static const bool enabled = ConfigValue("hud_aspect_fix") == "1";
+    __imp__sub_822EE2E8(ctx, base);
+    if (!enabled || mode.widescreen || !placement) return;
+
+    const float w = HudReadFloat(placement + 64);
+    const float h = HudReadFloat(placement + 68);
+    const float sx = HudReadFloat(placement + 0);
+    const float sy = HudReadFloat(placement + 4);
+    const float invY = HudReadFloat(placement + 20);
+    const float biasY = HudReadFloat(placement + 116);
+    const float factor = (float(mode.width) / float(mode.height)) / (16.0f / 9.0f);
+    static std::atomic<unsigned> traceCount{0};
+    const bool trace = traceCount.load(std::memory_order_relaxed) < 12 &&
+                       traceCount.fetch_add(1, std::memory_order_relaxed) < 12;
+    // Restrict the experiment to the full 960x720 placement; do not change
+    // partial viewports, unusual layouts, or invalid/unknown structures.
+    if (!std::isfinite(w) || !std::isfinite(h) ||
+        std::fabs(w - float(mode.width)) > 0.5f ||
+        std::fabs(h - float(mode.height)) > 0.5f ||
+        !std::isfinite(sx) || !std::isfinite(sy) || !std::isfinite(invY) ||
+        !std::isfinite(biasY) || sx <= 0 || sy <= 0 || invY <= 0 ||
+        std::fabs(sy * invY - 1.0f) > 0.05f ||
+        factor <= 0.0f || factor >= 1.0f)
+    {
+        if (trace) Log("aspect-hud: skipped placement=%08X size=%.1fx%.1f scale=%.5f,%.5f invY=%.5f",
+                       placement, double(w), double(h), double(sx), double(sy), double(invY));
+        return;
+    }
+    const uint32_t virtualY[] = {28, 36, 44, 52};
+    for (uint32_t off : virtualY)
+        if (!std::isfinite(HudReadFloat(placement + off))) return;
+
+    HudWriteFloat(placement + 4, sy * factor);
+    HudWriteFloat(placement + 20, invY / factor);
+    // Virtual safe-area coordinates represent the unchanged physical bounds.
+    for (uint32_t off : virtualY)
+        HudWriteFloat(placement + off, HudReadFloat(placement + off) / factor);
+    // Center the default virtual canvas, matching the engine's X-axis bias.
+    HudWriteFloat(placement + 116, biasY + h * (1.0f - factor) * 0.5f);
+    if (trace)
+        Log("aspect-hud: applied placement=%08X size=%.1fx%.1f scaleY %.5f -> %.5f factor=%.5f biasY %.2f -> %.2f",
+            placement, double(w), double(h), double(sy), double(sy * factor), double(factor),
+            double(biasY), double(HudReadFloat(placement + 116)));
+}
+
 #endif
 
 // Cinematic_Play(const char* name, ...): the boot logo movie ("Global_Logo") is skipped with the skip_intro option

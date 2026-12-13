@@ -2166,8 +2166,14 @@ public:
             p = Chips(xx, yy, w, T("Fullscreen", "Pantalla completa"), { T("No", "No"), T("Yes", "Sí") }, IniGet("fullscreen", "0") == "1" ? 1 : 0);
             if (p >= 0) IniSet("fullscreen", "video", std::to_string(p));
 #ifdef BO3_IOS
-            p = Chips(xx, yy, w, T("Game aspect ratio (experimental)", "Relación de aspecto (experimental)"), { "16:9", "4:3" }, IniGet("native_aspect", "0") == "1" ? 1 : 0);
-            if (p >= 0) IniSet("native_aspect", "video", std::to_string(p));
+            const int aspectMode = IniGet("native_aspect", "0") != "1" ? 0 :
+                                   (IniGet("hud_aspect_fix", "0") == "1" ? 2 : 1);
+            p = Chips(xx, yy, w, T("Game aspect ratio (experimental)", "Relación de aspecto (experimental)"), { "16:9", "4:3", "4:3 + HUD fix" }, aspectMode);
+            if (p >= 0)
+            {
+                IniSet("native_aspect", "video", p == 0 ? "0" : "1");
+                IniSet("hud_aspect_fix", "video", p == 2 ? "1" : "0");
+            }
 #endif
         }
         else if (settingsPage == 1)
