@@ -120,12 +120,18 @@ PPC_FUNC(sub_825F24E0)
     if (ctx.lr == 0x826007C0 && NativeUI() && ctx.r4.u32)
     {
         const auto id = GuestRead32(ctx.r4.u32 + 160);
-        if (id && id < movieSources.size() && id == GuestRead32(activeMovie))
+        if (id && id < movieSources.size())
         {
             const auto source = movieSources[id].load(std::memory_order_relaxed);
-            if (uint32_t(source >> 32) == GuestRead32(activeMovie + 4))
-                drawingSource = uint32_t(source);
+            const auto decoder = uint32_t(source >> 32);
+            // The engine has two movie records. Accept only an exact ID/decoder match.
+            for (const auto record : {activeMovie, activeMovie + movieRecordSize})
+                if (decoder && id == GuestRead32(record) && decoder == GuestRead32(record + 4))
+                    drawingSource = uint32_t(source);
         }
+        static thread_local unsigned reports = 0;
+        if (reports++ < 8)
+            Log("aspect-movie: callback id=%u source=%ux%u", id, drawingSource >> 16, drawingSource & 65535);
     }
     __imp__sub_825F24E0(ctx, base);
     drawingSource = previous;
@@ -142,12 +148,34 @@ PPC_FUNC(sub_825BAD30)
     if (!drawingSource || !quad) return;
     const auto& mode = GuestDisplayMode();
     const float w = float(mode.width), h = float(mode.height);
+    // Do not assume a particular vertex ordering. Require all four unique
+    // corners of the actual viewport before changing any geometry.
+    unsigned corners = 0;
+    std::array<unsigned, 4> cornerOrder{};
+    std::array<float, 4> xs{}, ys{};
+    bool full = true;
     for (unsigned i = 0; i < 4; ++i)
     {
         const auto v = quad + 12 * i;
-        if (!Near(std::bit_cast<float>(GuestRead32(v)), (i & 1) ? w : 0.f) ||
-            !Near(std::bit_cast<float>(GuestRead32(v + 4)), (i & 2) ? h : 0.f))
-            return;
+        xs[i] = std::bit_cast<float>(GuestRead32(v));
+        ys[i] = std::bit_cast<float>(GuestRead32(v + 4));
+        if ((!Near(xs[i], 0.f) && !Near(xs[i], w)) ||
+            (!Near(ys[i], 0.f) && !Near(ys[i], h)))
+        {
+            full = false;
+            continue;
+        }
+        const unsigned corner = (Near(xs[i], w) ? 1u : 0u) | (Near(ys[i], h) ? 2u : 0u);
+        cornerOrder[i] = corner;
+        corners |= 1u << corner;
+    }
+    if (!full || corners != 15)
+    {
+        static thread_local unsigned reports = 0;
+        if (reports++ < 8)
+            Log("aspect-movie: rejected quad viewport=%.0fx%.0f vertices=(%.2f,%.2f) (%.2f,%.2f) (%.2f,%.2f) (%.2f,%.2f)",
+                w, h, xs[0], ys[0], xs[1], ys[1], xs[2], ys[2], xs[3], ys[3]);
+        return;
     }
     const float aspect = float(drawingSource >> 16) / float(drawingSource & 65535);
     const float fitW = std::min(w, h * aspect), fitH = std::min(h, w / aspect);
@@ -156,8 +184,8 @@ PPC_FUNC(sub_825BAD30)
     for (unsigned i = 0; i < 4; ++i)
     {
         const auto v = quad + 12 * i;
-        GuestWrite32(v, std::bit_cast<uint32_t>(left + ((i & 1) ? fitW : 0.f)));
-        GuestWrite32(v + 4, std::bit_cast<uint32_t>(top + ((i & 2) ? fitH : 0.f)));
+        GuestWrite32(v, std::bit_cast<uint32_t>(left + ((cornerOrder[i] & 1) ? fitW : 0.f)));
+        GuestWrite32(v + 4, std::bit_cast<uint32_t>(top + ((cornerOrder[i] & 2) ? fitH : 0.f)));
     }
     static thread_local uint32_t lastReported = 0;
     if (lastReported != drawingSource)
