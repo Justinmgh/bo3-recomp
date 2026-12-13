@@ -1,7 +1,7 @@
-// Linux first-run installer window: the AppImage's "Instalación" screen, the same look and steps as the
+// Linux first-run installer window: the AppImage's "Installation" screen, the same look and steps as the
 // Android one (InstallerActivity). The player picks the disc image, the Title Update and the
 // Compatibility Packs 1 and 2 (files, .zip or folders, with the desktop's file dialogs) and optional
-// DLC; "Convertir" installs them (setup.cpp, on a worker thread) with a progress bar.
+// DLC; "Install" installs them (setup.cpp, on a worker thread) with a progress bar.
 // Drawn with SDL_Renderer + stb_truetype and a system font (fc-match); no font or renderer = the
 // dialog wizard instead (setup.cpp RunWizard).
 // Tests: BO3_UI_TEST="disc|tu|cp1|cp2[|dlc...]" picks those, BO3_UI_TEST_CONVERT=1 starts right away,
@@ -153,14 +153,14 @@ struct Pick
     bool folder = false, zip = false, ok = false, installed = false;
 };
 
-const char* kTitles[4] = { "Imagen del disco", "Title Update", "Compatibility Pack 1", "Compatibility Pack 2" };
+const char* kTitles[4] = { "Disc image", "Title Update", "Compatibility Pack 1", "Compatibility Pack 2" };
 const char* kHints[4] = {
-    "Tu disco de Black Ops III para Xbox 360: .iso, .zar o .zip.",
-    "El TU 8 (archivo tu00000001_00000000), su .zip o la carpeta extraída.",
-    "Paquete gratuito de Xbox Live: archivo, .zip o carpeta. La carpeta 00000002 instala todos los DLC que tenga.",
-    "El otro paquete gratuito (o la misma carpeta 00000002)." };
-const char* kWrong[4] = { "No es una imagen de disco de Black Ops III (.iso o .zar).", "No es el Title Update de Black Ops III.",
-    "No es el Compatibility Pack 1.", "No es el Compatibility Pack 2." };
+    "Your Xbox 360 Black Ops III disc: .iso, .zar or .zip.",
+    "TU 8 (file tu00000001_00000000), its .zip or extracted folder.",
+    "Free Xbox Live pack: file, .zip or folder. The 00000002 folder installs all DLC it contains.",
+    "The other free pack (or the same 00000002 folder)." };
+const char* kWrong[4] = { "Not a Black Ops III disc image (.iso or .zar).", "Not the Black Ops III Title Update.",
+    "Not Compatibility Pack 1.", "Not Compatibility Pack 2." };
 
 // file dialog results (SDL may call back from another thread)
 std::mutex g_dlgMutex;
@@ -267,7 +267,7 @@ public:
         SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable);
         int w = int(initW * cs), h = int(initH * cs);
         if (usable.h > 0) h = std::min(h, usable.h - int(60 * cs));
-        win = SDL_CreateWindow("BO3 Recomp - Instalación", w, h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        win = SDL_CreateWindow("BO3 Recomp - Installation", w, h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
         if (!win) { LogWarn("installer: window: %s", SDL_GetError()); return false; }
         SetAppIcon(win);
         ren = SDL_CreateRenderer(win, nullptr);
@@ -469,7 +469,7 @@ public:
         if (g_dlgOpen || state == RUNNING) return;
         g_dlgOpen = true;
         const char* loc = lastDir.empty() ? (getenv("HOME") ? getenv("HOME") : getenv("USERPROFILE")) : lastDir.c_str();
-        static const SDL_DialogFileFilter discFilter[] = { { "Disco de Xbox 360 (.iso, .zar, .zip)", "iso;zar;zip" }, { "Todos los archivos", "*" } };
+        static const SDL_DialogFileFilter discFilter[] = { { "Xbox 360 disc (.iso, .zar, .zip)", "iso;zar;zip" }, { "All files", "*" } };
 #ifdef BO3_IOS
         (void)loc; (void)discFilter;
         IosPickFiles(folder, many, OnDialog, reinterpret_cast<void*>(intptr_t(slot)));
@@ -523,7 +523,7 @@ public:
         {
             SetupProbe pr = SetupProbePath(path);
             p.ok = pr.dlcs > 0;
-            if (!p.ok) p.err = "\"" + p.name + "\" no es un paquete de contenido de Black Ops III.";
+            if (!p.ok) p.err = "\"" + p.name + "\" is not a Black Ops III content package.";
         }
         for (auto& e : extra) if (e.path == path) return;
         extra.push_back(p);
@@ -558,7 +558,7 @@ public:
         state = RUNNING;
         {
             std::lock_guard<std::mutex> l(g_progMutex);
-            g_pct = 0; g_status = "Preparando"; g_message.clear();
+            g_pct = 0; g_status = "Preparing"; g_message.clear();
         }
         std::vector<Pick> todo;
         for (auto& p : picks) if (p.ok) todo.push_back(p);
@@ -584,7 +584,7 @@ public:
                     Log("installer: unzipping %s", p.path.c_str());
                     if (!Unzip(p.path, dst))
                     {
-                        Progress(("No se pudo descomprimir \"" + p.name + "\" (¿espacio libre? ¿archivo dañado?).").c_str(), -1);
+                        Progress(("Could not extract \"" + p.name + "\" (check free space and archive integrity).").c_str(), -1);
                         ok = false;
                         break;
                     }
@@ -622,17 +622,17 @@ public:
         bool busy = state == RUNNING || state == DONE;
 
         // header
-        Text(F_KICK, x0, y, zombies ? "BO3 RECOMP · ZOMBIES" : "BO3 RECOMP · MULTIJUGADOR", ACCENT);
+        Text(F_KICK, x0, y, zombies ? "BO3 RECOMP · ZOMBIES" : "BO3 RECOMP · MULTIPLAYER", ACCENT);
         y += f[F_KICK].lineH + 2 * k;
-        Text(F_TITLE, x0, y, "Instalación", TEXT);
+        Text(F_TITLE, x0, y, "Installation", TEXT);
         y += f[F_TITLE].lineH + 12 * k;
         y += TextBlock(F_BODY, x0, y, colW,
-                       "Elegí los archivos de tu copia de Call of Duty: Black Ops III para Xbox 360. Con los cuatro elegidos, "
-                       "tocá Convertir y se instalan en la carpeta del juego.", SUB);
+                       "Select the files from your copy of Call of Duty: Black Ops III for Xbox 360. Once all four are selected, "
+                       "tap Install to prepare them in the game folder.", SUB);
         y += 8 * k;
         {
             float cxp = x0;
-            for (const char* c : { "Unos minutos", "8 GB libres" })
+            for (const char* c : { "A few minutes", "8 GB free" })
             {
                 float w = Measure(F_SMALL, c) + 24 * k, h = f[F_SMALL].lineH + 12 * k;
                 FillRound(cxp, y, w, h, h / 2, CHIP);
@@ -650,8 +650,8 @@ public:
             Pick* p = isExtra ? nullptr : &picks[i];
             bool done = isExtra ? (!extra.empty() && std::all_of(extra.begin(), extra.end(), [](const Pick& e) { return e.ok; }))
                                 : (p->ok || p->installed);
-            std::string title = isExtra ? "Otros DLC (opcional)" : kTitles[i];
-            std::string hint = isExtra ? "Packs de mapas y demás contenido: varios archivos (o .zip) a la vez, o una carpeta." : kHints[i];
+            std::string title = isExtra ? "Other DLC (optional)" : kTitles[i];
+            std::string hint = isExtra ? "Map packs and other content: select multiple files (or .zip archives), or a folder." : kHints[i];
             std::string label;
             Rgb lc = SUB;
             if (isExtra)
@@ -659,21 +659,21 @@ public:
                 int bad = 0;
                 std::string err;
                 for (auto& e : extra) if (!e.ok) { bad++; err = e.err; }
-                if (extra.empty()) label = "Ninguno";
-                else if (bad) { label = err + (bad > 1 ? " (y " + std::to_string(bad - 1) + " más)" : ""); lc = ERR; }
-                else { label = std::to_string(extra.size()) + " elegido(s)"; lc = OK; }
+                if (extra.empty()) label = "None";
+                else if (bad) { label = err + (bad > 1 ? " (and " + std::to_string(bad - 1) + " more)" : ""); lc = ERR; }
+                else { label = std::to_string(extra.size()) + " selected"; lc = OK; }
             }
             else if (!p->err.empty()) { label = (p->name.empty() ? "" : p->name + ": ") + p->err; lc = ERR; }
-            else if (!p->via.empty()) { label = "Incluido en " + p->via; lc = OK; }
-            else if (p->ok) { label = p->name + (p->zip ? " (se revisa al convertir)" : ""); lc = OK; }
-            else if (p->installed) { label = "Ya instalado"; lc = OK; }
-            else label = "Sin elegir";
+            else if (!p->via.empty()) { label = "Included in " + p->via; lc = OK; }
+            else if (p->ok) { label = p->name + (p->zip ? " (checked during installation)" : ""); lc = OK; }
+            else if (p->installed) { label = "Already installed"; lc = OK; }
+            else label = "Not selected";
 
             float ip = 16 * k, badge = 32 * k;
             float tx = x0 + ip + badge + 12 * k, tw = colW - (tx - x0) - ip;
             // label on the left of the buttons' row
-            const char* b1 = isExtra ? "Archivos" : i == 0 ? "Elegir" : "Archivo";
-            float w2 = Measure(F_BTN, "Carpeta") + 36 * k, w1 = Measure(F_BTN, b1) + 36 * k, w3 = Measure(F_BTN, "Quitar") + 36 * k;
+            const char* b1 = isExtra ? "Files" : i == 0 ? "Select" : "File";
+            float w2 = Measure(F_BTN, "Folder") + 36 * k, w1 = Measure(F_BTN, b1) + 36 * k, w3 = Measure(F_BTN, "Remove") + 36 * k;
             float bw = w1 + (i > 0 ? w2 + 8 * k : 0) + (isExtra && !extra.empty() ? w3 + 8 * k : 0);
             float lw = std::max(colW - (tx - x0) - ip - bw - 16 * k, 120 * k);
             float th = f[F_CARD].lineH, hh = TextBlock(F_SMALL, 0, 0, tw, hint, SUB, false), lh = TextBlock(F_SMALL, 0, 0, lw, label, lc, false);
@@ -701,13 +701,13 @@ public:
             bool can = !busy && !g_dlgOpen;
             if (i > 0)
             {
-                if (Button(bxr - w2, by2, w2, bh, "Carpeta", false, can)) OpenDialog(isExtra ? 21 : 10 + i, true, false);
+                if (Button(bxr - w2, by2, w2, bh, "Folder", false, can)) OpenDialog(isExtra ? 21 : 10 + i, true, false);
                 bxr -= w2 + 8 * k;
             }
             if (Button(bxr - w1, by2, w1, bh, b1, false, can)) OpenDialog(isExtra ? 20 : i, false, isExtra);
             if (isExtra && !extra.empty())
             {
-                if (Button(bxr - w1 - 8 * k - w3, by2, w3, bh, "Quitar", false, can)) extra.clear();
+                if (Button(bxr - w1 - 8 * k - w3, by2, w3, bh, "Remove", false, can)) extra.clear();
             }
             y += h;
         }
@@ -716,7 +716,7 @@ public:
         y += 22 * k;
         if (state == IDLE)
         {
-            if (Button(x0, y, colW, 52 * k, "Convertir", true, AllChosen() && !g_dlgOpen)) Start();
+            if (Button(x0, y, colW, 52 * k, "Install", true, AllChosen() && !g_dlgOpen)) Start();
             y += 52 * k;
         }
         else
@@ -729,9 +729,9 @@ public:
             }
             float ip = 18 * k;
             float iw = colW - 2 * ip;
-            std::string big = state == DONE ? "Listo" : state == FAILED ? "No se pudo instalar" : std::to_string(pct) + "%";
+            std::string big = state == DONE ? "Done" : state == FAILED ? "Installation failed" : std::to_string(pct) + "%";
             Rgb bc = state == DONE ? OK : state == FAILED ? ERR : TEXT;
-            std::string line = state == DONE ? "Arrancando el juego..." : state == FAILED ? (msg.empty() ? status : msg) : status;
+            std::string line = state == DONE ? "Starting the game..." : state == FAILED ? (msg.empty() ? status : msg) : status;
             FontId bf = state == FAILED ? F_TITLE : F_BIG;
             float lh = TextBlock(F_STATUS, 0, 0, iw, line, SUB, false);
             float h = ip + f[bf].lineH + 8 * k + 10 * k + 12 * k + lh + ip + (state == FAILED ? 52 * k : 0);
@@ -748,7 +748,7 @@ public:
             if (state == FAILED)
             {
                 yy += 12 * k;
-                if (Button(x0 + ip, yy, iw, 40 * k, "Volver a intentar", true, true)) state = IDLE;
+                if (Button(x0 + ip, yy, iw, 40 * k, "Try again", true, true)) state = IDLE;
             }
             y += h;
         }
@@ -2307,7 +2307,7 @@ public:
             if (FILE* mf = fopen("mode.txt", "w")) { fputs(mode, mf); fclose(mf); }
             if (FILE* af = fopen("mode_autoplay", "w")) fclose(af);
             SDL_ShowWindow(win);
-            Say(which == 1 ? "Listo: la app se cierra. Abrila de nuevo y arranca el Multijugador." : "Listo: la app se cierra. Abrila de nuevo y arranca Zombies.");
+            Say(which == 1 ? T("The app will close. Open it again to start Multiplayer.", "Listo: la app se cierra. Abrila de nuevo y arranca el Multijugador.") : T("The app will close. Open it again to start Zombies.", "Listo: la app se cierra. Abrila de nuevo y arranca Zombies."));
             exitAt = SDL_GetTicks() + 3500;
             return;
         }
