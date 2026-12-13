@@ -13,7 +13,7 @@
 - **High priority: native 4:3 iPad rendering without letterboxing.** Build #1 device screenshot confirms the app fills the 2752x2064 display but the 1280x720 game image is still fitted as 16:9 with black bars above and below.
 - Implement a true aspect-aware 4:3 scene projection and render-target/viewport mapping; use the full drawable area, preserve undistorted geometry and correct HUD, menus, aiming, FOV and touch/controller coordinates. Do not achieve this by stretching or cropping the existing 16:9 image.
 - Retain aspect-correct 16:9 fit as a selectable compatibility fallback. Derive native aspect from actual drawable dimensions for other displays.
-- First experimental step: iOS launcher Video -> Game aspect ratio -> 4:3 selects a consistent 1024x768 non-widescreen guest mode (XAM, Vd imports and display register/extents); the renderer continues aspect-correct fitting. Actual resolved front-buffer dimensions are displayed and logged. Verify that the game honors this mode; if it still emits 16:9, engine-specific projection/viewport hooks are needed. This is not yet a verified native 4:3 implementation.
+- First experimental step: iOS launcher Video -> Game aspect ratio -> 4:3 selects a consistent 960x720 non-widescreen guest mode (XAM, Vd imports and display register/extents); the renderer continues aspect-correct fitting. Actual resolved front-buffer dimensions are displayed and logged. Verify that the game honors this mode; if it still emits 16:9, engine-specific projection/viewport hooks are needed. This is not yet a verified native 4:3 implementation.
 - Acceptance: on the 13-inch iPad, the 3D scene fills the 2752x2064 drawable (with independently selectable internal resolution/upscaling); verify MP and ZM, HUD, cutscenes, aiming, and performance at the 120 FPS target. Benchmark against 16:9 under identical gameplay conditions.
 - Validate launcher, multiplayer, zombies, touch input, controller overlay, rotation, and external display regression behavior on iPad.
 
@@ -38,3 +38,7 @@
 
 ## Acceptance
 No regressions in original data loading, multiplayer or zombies startup; correct HUD and input alignment; no forced distortion; documented device test results.
+
+### ZM native-aspect experiment (device test pending)
+
+Build #3 verified that the guest accepts the reported 4:3 mode but still submits 1280x720. Build #4 uses a guarded TU1 Zombies-only video initialization hook to select 960x720 and the alternate render configuration bit before device creation. This preserves the original 720-line height and leaves the final blit aspect-correct. Verify actual front-buffer size, projection, HUD, cutscenes, rendering integrity and FPS; multiplayer is not patched. A working 4:3 projection has not yet been established.

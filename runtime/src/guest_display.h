@@ -17,7 +17,7 @@ inline const GuestVideoMode& GuestDisplayMode()
     static const GuestVideoMode mode = [] {
 #ifdef BO3_IOS
         if (ConfigValue("native_aspect") == "1")
-            return GuestVideoMode{1024, 768, false};
+            return GuestVideoMode{960, 720, false};
 #endif
         return GuestVideoMode{1280, 720, true};
     }();

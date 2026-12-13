@@ -2,6 +2,8 @@
 // Generated guest functions are weak aliases of __imp__sub_XXXXXXXX, so defining sub_XXXXXXXX
 // here replaces them while still allowing the original to be called.
 #include "guest.h"
+#include "guest_display.h"
+#include <cstring>
 #include "job_backoff.h"
 #include "live_hooks.h"
 #include "host_input.h"
@@ -9,6 +11,58 @@
 #include "memory.h"
 #include <string>
 #include <vector>
+
+// TU1 Zombies: video config initialization writes the original 1280x720
+// even after querying the host mode. Its caller reads +18/+20 into the
+// presentation parameters before device creation. Keep the original 720
+// height and the existing 960x720 auxiliary dimensions; no final stretch.
+#ifdef BO3_IOS
+PPC_FUNC_IMPL(__imp__sub_824A1068);
+PPC_FUNC(sub_824A1068)
+{
+    __imp__sub_824A1068(ctx, base);
+    const auto& mode = GuestDisplayMode();
+    if (mode.widescreen) return;
+    constexpr uint32_t cfg = 0x838588C8;
+    const unsigned w = GuestRead16(cfg + 18), h = GuestRead16(cfg + 20);
+    const unsigned auxW = GuestRead16(cfg + 36), auxH = GuestRead16(cfg + 38);
+    const unsigned flags = GuestRead8(cfg + 13);
+    // Guard the known layout; leave unexpected versions untouched.
+    if (w != 1280 || h != 720 || auxW != 960 || auxH != 720 || flags != 0xC0)
+    {
+        LogWarn("aspect-engine: unexpected ZM video config %ux%u aux=%ux%u flags=%02X; unchanged", w, h, auxW, auxH, flags);
+        return;
+    }
+    GuestWrite16(cfg + 18, uint16_t(mode.width));
+    GuestWrite16(cfg + 20, uint16_t(mode.height));
+    // The following initialization selects its render path using bit 6.
+    // In the non-wide experiment clear that bit, retaining all other flags.
+    GuestWrite8(cfg + 13, uint8_t(flags & ~0x40u));
+    Log("aspect-engine: ZM video config %ux%u -> %ux%u, flags %02X -> %02X",
+        w, h, mode.width, mode.height, flags, unsigned(GuestRead8(cfg + 13)));
+}
+
+PPC_FUNC_IMPL(__imp__sub_824A0F18);
+PPC_FUNC(sub_824A0F18)
+{
+    const uint32_t params = ctx.r3.u32;
+    const bool trace = !GuestDisplayMode().widescreen;
+    if (trace && params)
+        Log("aspect-engine: ZM presentation inputs flag=%u scene=%ux%u backbuffer=%ux%u",
+            unsigned(GuestRead8(params)), GuestRead32(params + 8), GuestRead32(params + 12),
+            GuestRead32(params + 16), GuestRead32(params + 20));
+    __imp__sub_824A0F18(ctx, base);
+    if (trace)
+    {
+        constexpr uint32_t cfg = 0x8385E670;
+        const uint32_t bits = GuestRead32(cfg + 40);
+        float aspect = 0.0f;
+        std::memcpy(&aspect, &bits, sizeof(aspect));
+        Log("aspect-engine: ZM render config backbuffer=%ux%u aspect-field=%.6f flag=%u",
+            GuestRead32(cfg + 12), GuestRead32(cfg + 16), double(aspect), GuestRead32(cfg + 32));
+    }
+}
+#endif
 
 // Cinematic_Play(const char* name, ...): the boot logo movie ("Global_Logo") is skipped with the skip_intro option
 PPC_FUNC_IMPL(__imp__sub_822BCB30);
