@@ -2145,7 +2145,7 @@ public:
 #else
         const bool kIosBuild = false;
 #endif
-        float h = settingsPage == 0 ? 330 * k : settingsPage == 1 ? 330 * k + 170 * k : settingsPage == 2 ? 120 * k + (kIosBuild ? 110 * k : 0) : 120 * k;
+        float h = settingsPage == 0 ? (330 + (kIosBuild ? 90 : 0)) * k : settingsPage == 1 ? 330 * k + 170 * k : settingsPage == 2 ? 120 * k + (kIosBuild ? 110 * k : 0) : 120 * k;
         BeginCard(x0, y, colW, h);
         float xx = x0 + ip, yy = y + ip, w = colW - 2 * ip;
         int p;
@@ -2165,6 +2165,10 @@ public:
             if (p >= 0) IniSet("fps_limit", "video", std::to_string(kLim[p]));
             p = Chips(xx, yy, w, T("Fullscreen", "Pantalla completa"), { T("No", "No"), T("Yes", "Sí") }, IniGet("fullscreen", "0") == "1" ? 1 : 0);
             if (p >= 0) IniSet("fullscreen", "video", std::to_string(p));
+#ifdef BO3_IOS
+            p = Chips(xx, yy, w, T("Game aspect ratio (experimental)", "Relación de aspecto (experimental)"), { "16:9", "4:3" }, IniGet("native_aspect", "0") == "1" ? 1 : 0);
+            if (p >= 0) IniSet("native_aspect", "video", std::to_string(p));
+#endif
         }
         else if (settingsPage == 1)
         {

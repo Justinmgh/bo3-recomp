@@ -13,6 +13,7 @@
 - **High priority: native 4:3 iPad rendering without letterboxing.** Build #1 device screenshot confirms the app fills the 2752x2064 display but the 1280x720 game image is still fitted as 16:9 with black bars above and below.
 - Implement a true aspect-aware 4:3 scene projection and render-target/viewport mapping; use the full drawable area, preserve undistorted geometry and correct HUD, menus, aiming, FOV and touch/controller coordinates. Do not achieve this by stretching or cropping the existing 16:9 image.
 - Retain aspect-correct 16:9 fit as a selectable compatibility fallback. Derive native aspect from actual drawable dimensions for other displays.
+- First experimental step: iOS launcher Video -> Game aspect ratio -> 4:3 selects a consistent 1024x768 non-widescreen guest mode (XAM, Vd imports and display register/extents); the renderer continues aspect-correct fitting. Actual resolved front-buffer dimensions are displayed and logged. Verify that the game honors this mode; if it still emits 16:9, engine-specific projection/viewport hooks are needed. This is not yet a verified native 4:3 implementation.
 - Acceptance: on the 13-inch iPad, the 3D scene fills the 2752x2064 drawable (with independently selectable internal resolution/upscaling); verify MP and ZM, HUD, cutscenes, aiming, and performance at the 120 FPS target. Benchmark against 16:9 under identical gameplay conditions.
 - Validate launcher, multiplayer, zombies, touch input, controller overlay, rotation, and external display regression behavior on iPad.
 

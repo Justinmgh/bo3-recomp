@@ -1,6 +1,7 @@
 // XAM: video/AV info, loader launch data, users/sign-in, system UI, notifications.
 // Policy: one local profile signed in on controller 0, no Xbox Live.
 #include "guest.h"
+#include "guest_display.h"
 #include "gpu/renderer.h"
 #include "kobject.h"
 #include "stubs.h"
@@ -116,13 +117,14 @@ GUEST_IMPORT(XGetVideoMode)
 {
     uint32_t m = ARG(3);
     memset(g_base + m, 0, 0x30);
-    GuestWrite32(m + 0x00, 1280);
-    GuestWrite32(m + 0x04, 720);
+    const auto& mode = GuestDisplayMode();
+    GuestWrite32(m + 0x00, mode.width);
+    GuestWrite32(m + 0x04, mode.height);
     GuestWrite32(m + 0x08, 0);
-    GuestWrite32(m + 0x0C, 1);
+    GuestWrite32(m + 0x0C, mode.widescreen ? 1 : 0);
     GuestWrite32(m + 0x10, 1);
     float hz = float(GpuFrameLimit());   // refresh rate the game sees (= frame rate limit)
-    Log("XGetVideoMode: refresh %.0f Hz", hz);
+    Log("XGetVideoMode: %ux%u widescreen=%d refresh %.0f Hz", mode.width, mode.height, int(mode.widescreen), hz);
     uint32_t hzBits;
     memcpy(&hzBits, &hz, 4);
     GuestWrite32(m + 0x14, hzBits);
@@ -134,8 +136,9 @@ GUEST_IMPORT(XGetVideoMode)
 
 GUEST_IMPORT(XGetDisplaySize)  // (width*, height*)
 {
-    if (ARG(3)) GuestWrite32(ARG(3), 1280);
-    if (ARG(4)) GuestWrite32(ARG(4), 720);
+    const auto& mode = GuestDisplayMode();
+    if (ARG(3)) GuestWrite32(ARG(3), mode.width);
+    if (ARG(4)) GuestWrite32(ARG(4), mode.height);
     RETURN(0);
 }
 

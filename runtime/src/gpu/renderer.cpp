@@ -4015,6 +4015,7 @@ void RendererDraw(uint32_t initiator, uint32_t indexBase, uint32_t indexSize, bo
 
 // ---------------------------------------------------------------- performance overlay
 std::atomic<int> g_overlayMode{ 0 };   // 0 off, 1 FPS, 2 detailed
+static std::atomic<uint32_t> s_frontWidth{0}, s_frontHeight{0};
 extern double g_cpIdleTotalMs;
 void UpdateOverlay();
 
@@ -4102,7 +4103,7 @@ void UpdateOverlayNow()
         snprintf(b, sizeof(b), "GPU %.1f MS/FRAME (%.0f%%)", gpu, std::min(100.0, gpu / avgMs * 100.0)); lines.push_back(b);
         snprintf(b, sizeof(b), "CPU COMANDOS GPU %.0f%%", cpBusy * 100.0); lines.push_back(b);
         snprintf(b, sizeof(b), "DRAWS %.0f  RESOLVES %.0f", double(r.drawCount - draws0) / frames, double(r.resolveCount - resolves0) / frames); lines.push_back(b);
-        snprintf(b, sizeof(b), "RES %dx%d (x%g)  PANTALLA %ux%u", R(1280 * g_scale), R(720 * g_scale), g_scale, g_vk.swapExtent.width, g_vk.swapExtent.height); lines.push_back(b);
+        snprintf(b, sizeof(b), "RES %ux%u (x%g)  PANTALLA %ux%u", s_frontWidth.load(), s_frontHeight.load(), g_scale, g_vk.swapExtent.width, g_vk.swapExtent.height); lines.push_back(b);
     }
     OverlaySetText(lines);
     winStart = now;
@@ -4458,6 +4459,11 @@ void RendererSwap(uint32_t frontBufferPhys, uint32_t width, uint32_t height)
     {
         sw = std::min(width ? uint32_t(R(width * res->scale)) : res->width, res->width);
         sh = std::min(height ? uint32_t(R(height * res->scale)) : res->height, res->height);
+        if (s_frontWidth.load() != sw || s_frontHeight.load() != sh)
+        {
+            s_frontWidth = sw; s_frontHeight = sh;
+            Log("renderer: guest swap %ux%u, resolved front %ux%u, display %ux%u", width, height, sw, sh, g_vk.swapExtent.width, g_vk.swapExtent.height);
+        }
         // BO3_SCREENSHOT=path.ppm, BO3_SCREENSHOT_FRAME=n[,n...] (several frames: path_<n>.ppm)
         static const char* shotPath = getenv("BO3_SCREENSHOT");
         static const std::vector<uint64_t> shotFrames = [] {

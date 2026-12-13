@@ -6,6 +6,7 @@
 // the engine can run, but it does not render. Draws and state are recorded in the register
 // file only. Semantics follow Xenia's command processor.
 #include "guest.h"
+#include "guest_display.h"
 #include "profiler.h"
 #include "kobject.h"
 #include "ktime.h"
@@ -352,7 +353,8 @@ void ExecuteSyncOp(uint32_t op, uint32_t count, DF&& D, uint32_t p)
     {
         // writes 6 u16 screen extents; report the full screen
         uint32_t addr = PhysToVirt(D(1) & ~3u);
-        const uint16_t ext[6] = { 0, 1280 / 8, 0, 720 / 8, 0, 1 };
+        const auto& mode = GuestDisplayMode();
+        const uint16_t ext[6] = { 0, uint16_t(mode.width / 8), 0, uint16_t(mode.height / 8), 0, 1 };
         for (int i = 0; i < 6; i++) GuestWrite16(addr + i * 2, ext[i]);
         break;
     }
@@ -1014,7 +1016,9 @@ void StartGpu()
     GuestWrite32(kMmioBase + 0x3C04, 0x0000200E);
     GuestWrite32(kMmioBase + 0x6530, 0x000002D0);   // scanline
     GuestWrite32(kMmioBase + 0x6544, 0x00000001);   // vblank pending
-    GuestWrite32(kMmioBase + 0x6584, 0x050002D0);   // display size 1280x720
+    const auto& mode = GuestDisplayMode();
+    GuestWrite32(kMmioBase + 0x6584, (mode.width << 16) | mode.height);
+    Log("gpu: guest display %ux%u widescreen=%d", mode.width, mode.height, int(mode.widescreen));
     if (const char* e = getenv("BO3_FPS_LIMIT")) GpuSetFrameLimit(atoi(e));
     std::thread(CommandProcessorThread).detach();
     ThreadCreateHost("gpu-interrupt", InterruptThread);
@@ -1074,7 +1078,8 @@ GUEST_IMPORT(VdSwap)
     uint32_t buf = ARG(3);
     uint32_t front = ARG(8) ? GuestRead32(ARG(8)) & 0x1FFFFFFF : 0;
     uint32_t widthPtr = STACK_ARG(8), heightPtr = STACK_ARG(9);
-    uint32_t w = widthPtr ? GuestRead32(widthPtr) : 1280, h = heightPtr ? GuestRead32(heightPtr) : 720;
+    const auto& mode = GuestDisplayMode();
+    uint32_t w = widthPtr ? GuestRead32(widthPtr) : mode.width, h = heightPtr ? GuestRead32(heightPtr) : mode.height;
     uint32_t o = 0;
     GuestWrite32(buf + o++ * 4, 0xC0000000 | (3u << 16) | (PM4_XE_SWAP << 8));   // type 3, 4 data dwords
     GuestWrite32(buf + o++ * 4, 0x53574150);                                     // 'SWAP'
@@ -1089,9 +1094,10 @@ GUEST_IMPORT(VdQueryVideoMode)
 {
     uint32_t m = ARG(3);
     memset(g_base + m, 0, 0x30);
-    GuestWrite32(m + 0x00, 1280);
-    GuestWrite32(m + 0x04, 720);
-    GuestWrite32(m + 0x0C, 1);
+    const auto& mode = GuestDisplayMode();
+    GuestWrite32(m + 0x00, mode.width);
+    GuestWrite32(m + 0x04, mode.height);
+    GuestWrite32(m + 0x0C, mode.widescreen ? 1 : 0);
     GuestWrite32(m + 0x10, 1);
     float hz = float(g_vsyncHz.load());   // refresh rate the game sees (= frame rate limit)
     uint32_t bits;
@@ -1103,22 +1109,23 @@ GUEST_IMPORT(VdQueryVideoMode)
     RETURN(0);
 }
 
-GUEST_IMPORT(VdQueryVideoFlags) { RETURN(7); }   // widescreen | >=1024 wide | >=720 high
+GUEST_IMPORT(VdQueryVideoFlags) { RETURN(GuestDisplayMode().widescreen ? 7 : 6); }   // widescreen | >=1024 wide | >=720 high
 
 // X_DISPLAY_INFO
 GUEST_IMPORT(VdGetCurrentDisplayInformation)
 {
     uint32_t p = ARG(3);
     memset(g_base + p, 0, 0x58);
-    GuestWrite16(p + 0x00, 1280);
-    GuestWrite16(p + 0x02, 720);
-    GuestWrite16(p + 0x44, 1280);
-    GuestWrite16(p + 0x46, 720);
+    const auto& mode = GuestDisplayMode();
+    GuestWrite16(p + 0x00, uint16_t(mode.width));
+    GuestWrite16(p + 0x02, uint16_t(mode.height));
+    GuestWrite16(p + 0x44, uint16_t(mode.width));
+    GuestWrite16(p + 0x46, uint16_t(mode.height));
     float hz = float(g_vsyncHz.load());   // refresh rate the game sees (= frame rate limit)
     uint32_t bits;
     memcpy(&bits, &hz, 4);
     GuestWrite32(p + 0x48, bits);
-    GuestWrite16(p + 0x52, 1280);
+    GuestWrite16(p + 0x52, uint16_t(mode.width));
     RETURN(0);
 }
 
