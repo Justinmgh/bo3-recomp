@@ -21,6 +21,25 @@ constexpr uint32_t renderConfig = 0x8385E670;
 constexpr uint32_t activeMovie = 0x82E828D0;
 constexpr uint32_t movieRecordSize = 828;
 
+// Bounded diagnostics: sample distinct call sites per UI phase, not every draw.
+// No guest memory is dereferenced by the new probes.
+std::atomic<unsigned> tracePhase{1};
+struct TraceSites
+{
+    unsigned phase = 0, count = 0;
+    std::array<uint32_t, 24> callers{};
+    bool Accept(uint32_t caller)
+    {
+        const auto current = tracePhase.load(std::memory_order_relaxed);
+        if (phase != current) { phase = current; count = 0; }
+        if (count == callers.size()) return false;
+        for (unsigned i = 0; i < count; ++i)
+            if (callers[i] == caller) return false;
+        callers[count++] = caller;
+        return true;
+    }
+};
+
 bool Near(double a, double b) { return std::abs(a - b) <= 0.5; }
 
 void SetRootWidth(PPCContext& ctx, const char* stage)
@@ -42,6 +61,9 @@ void SetRootWidth(PPCContext& ctx, const char* stage)
         Log("aspect-lui: %s root %.1fx%.1f -> %ux%u", stage, ctx.f1.f64, ctx.f2.f64, w, h);
     }
     ctx.f1.f64 = w;
+    const auto phase = tracePhase.fetch_add(1, std::memory_order_relaxed) + 1;
+    Log("aspect-probe: v1 root phase=%u stage=%s lr=%08X r3=%08X r4=%08X",
+        phase, stage, uint32_t(ctx.lr), ctx.r3.u32, ctx.r4.u32);
 }
 
 // The TU1 movie allocator recycles IDs 1..32. Match both the ID and the
@@ -107,6 +129,8 @@ PPC_FUNC(sub_822BD1D0)
     const auto size = path.empty() ? 0 : ReadBinkSize(path);
     movieSources[id].store(uint64_t(ctx.r3.u32) << 32 | size, std::memory_order_relaxed);
     Log("aspect-movie: open id=%u source=%ux%u", id, size >> 16, size & 65535);
+    const auto phase = tracePhase.fetch_add(1, std::memory_order_relaxed) + 1;
+    Log("aspect-probe: v1 movie phase=%u id=%u decoder=%08X", phase, id, ctx.r3.u32);
 }
 
 // The LUI cinematic callback owns element+160 (movie ID). Ordinary HUD
@@ -114,6 +138,14 @@ PPC_FUNC(sub_822BD1D0)
 PPC_FUNC_IMPL(__imp__sub_825F24E0);
 PPC_FUNC(sub_825F24E0)
 {
+    if (NativeUI())
+    {
+        static thread_local TraceSites sites;
+        if (sites.Accept(uint32_t(ctx.lr)))
+            Log("aspect-probe: v1 image phase=%u lr=%08X r3=%08X r4=%08X r5=%08X r6=%08X r7=%08X f1=%.3f f2=%.3f",
+                sites.phase, uint32_t(ctx.lr), ctx.r3.u32, ctx.r4.u32, ctx.r5.u32,
+                ctx.r6.u32, ctx.r7.u32, ctx.f1.f64, ctx.f2.f64);
+    }
     const uint32_t previous = drawingSource;
     drawingSource = 0;
     // Return address of the image draw inside the cinematic callback.
@@ -143,6 +175,14 @@ PPC_FUNC(sub_825F24E0)
 PPC_FUNC_IMPL(__imp__sub_825BAD30);
 PPC_FUNC(sub_825BAD30)
 {
+    if (NativeUI())
+    {
+        static thread_local TraceSites sites;
+        if (sites.Accept(uint32_t(ctx.lr)))
+            Log("aspect-probe: v1 quad phase=%u lr=%08X r3=%08X r4=%08X r5=%08X r6=%08X r7=%08X source=%08X f1=%.3f f2=%.3f",
+                sites.phase, uint32_t(ctx.lr), ctx.r3.u32, ctx.r4.u32, ctx.r5.u32,
+                ctx.r6.u32, ctx.r7.u32, drawingSource, ctx.f1.f64, ctx.f2.f64);
+    }
     const auto quad = ctx.r7.u32;
     __imp__sub_825BAD30(ctx, base);
     if (!drawingSource || !quad) return;
