@@ -10,7 +10,10 @@
 - Investigate iPadOS windowing behavior: Info.plist already declares UIRequiresFullScreen and gpu/vk.cpp already requests SDL_WINDOW_FULLSCREEN on iOS.
 - Inspect UIKit window scene geometry, SDL window/pixel dimensions, swapchain extent and resize events; distinguish OS window size from renderer letterboxing.
 - Default to full-screen landscape where the OS permits. Do not rely on private APIs.
-- Keep aspect-correct 16:9 fit as the safe default; investigate native iPad aspect ratio with correct projection and HUD placement. Offer stretch only as an explicit option if useful.
+- **High priority: native 4:3 iPad rendering without letterboxing.** Build #1 device screenshot confirms the app fills the 2752x2064 display but the 1280x720 game image is still fitted as 16:9 with black bars above and below.
+- Implement a true aspect-aware 4:3 scene projection and render-target/viewport mapping; use the full drawable area, preserve undistorted geometry and correct HUD, menus, aiming, FOV and touch/controller coordinates. Do not achieve this by stretching or cropping the existing 16:9 image.
+- Retain aspect-correct 16:9 fit as a selectable compatibility fallback. Derive native aspect from actual drawable dimensions for other displays.
+- Acceptance: on the 13-inch iPad, the 3D scene fills the 2752x2064 drawable (with independently selectable internal resolution/upscaling); verify MP and ZM, HUD, cutscenes, aiming, and performance at the 120 FPS target. Benchmark against 16:9 under identical gameplay conditions.
 - Validate launcher, multiplayer, zombies, touch input, controller overlay, rotation, and external display regression behavior on iPad.
 
 ## Milestone 3: performance and scaling
