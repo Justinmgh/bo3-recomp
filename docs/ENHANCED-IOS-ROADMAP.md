@@ -23,6 +23,7 @@
 - Add internal render scaling only after auditing render targets, resolves and viewport mapping.
 - Prototype spatial upscaling (portable Vulkan path or MetalFX with explicit MoltenVK interop and synchronization); retain the original presentation path as fallback.
 - Expose scaling, sharpening and aspect options in graphics settings.
+- Add an in-game **Field of View (FOV) slider** for Zombies and Multiplayer, with a numeric degree readout, persistent per-mode settings and a reset-to-original-default action. Proposed range: 60–120 degrees in 1-degree steps, subject to engine validation. Clearly define the reference aspect ratio (e.g. horizontal FOV at 16:9), convert correctly for 4:3 and other aspect ratios, and verify the actual camera projection rather than stretching the final image. Apply live where safe; preserve ADS zoom, weapon/viewmodel proportions, HUD alignment, cutscenes and gameplay timing. Validate supported offline modes and avoid bypassing online restrictions. Benchmark wider FOV for CPU/GPU cost at the 120 FPS target.
 - Investigate 60/120 Hz pacing separately from game simulation; test timing-sensitive behavior.
 - Dynamic resolution, temporal upscaling and frame generation are exploratory, not committed features.
 
