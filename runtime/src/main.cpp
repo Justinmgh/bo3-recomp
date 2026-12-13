@@ -291,7 +291,7 @@ int main(int argc, char** argv)
 #ifdef _WIN32
         if (ir < 0)
         {
-            UiMessage("BO3 Recomp", "No se pudo abrir el instalador (mirá bo3.log junto al .exe).");
+            UiMessage("BO3 Recomp", "Could not open the installer (see bo3.log next to the executable).");
             return 1;
         }
 #endif
@@ -310,7 +310,7 @@ int main(int argc, char** argv)
         {
             if (FILE* f = fopen("mode.txt", "w")) { fputs(want == 2 ? "mp" : "zm", f); fclose(f); }
             if (FILE* f = fopen("mode_autoplay", "w")) fclose(f);
-            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "BO3 Recomp", want == 2 ? "Listo: la app se cierra. Abrila de nuevo y arranca el Multijugador." : "Listo: la app se cierra. Abrila de nuevo y arranca Zombies.", nullptr);
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "BO3 Recomp", want == 2 ? "The app will close. Open it again to start Multiplayer." : "The app will close. Open it again to start Zombies.", nullptr);
             return 0;
         }
     }
