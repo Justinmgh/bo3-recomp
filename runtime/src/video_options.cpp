@@ -736,11 +736,11 @@ void ShaderShareAsk()
     if (getenv("BO3_NO_ACCOUNT_PROMPT") || getenv("BO3_NO_COMMUNITY_LISTS")) return;
     if (ConfigValue("supabase_url").empty() || ConfigValue("supabase_key").empty() || !ConfigValue("share_shader_lists").empty()) return;
     const int c = UiChoice("BO3 Recomp - shaders",
-                           "\xC2\xBFQuer\xC3\xA9s ayudar a que el juego cargue m\xC3\xA1s r\xC3\xA1pido en otros equipos?\n\n"
-                           "Si aceptás, se envían a la base común las listas de shaders que usa tu equipo (solo códigos y estado de pantalla: nada del juego ni "
-                           "datos personales) y recibís las que mandaron otros con el mismo modelo.\n\n"
-                           "Si elegís \"Solo recibir\" no se envía nada, pero igual recibís las listas.",
-                           { "Aceptar (enviar y recibir)", "Solo recibir" });
+                           "Would you like to help the game load faster on other devices?\n\n"
+                           "If you agree, shader lists used by your device are shared with the community database (only identifiers and render state, no game content or personal data), "
+                           "and you receive lists from other devices of the same model.\n\n"
+                           "If you choose \"Receive only\", nothing is sent, but you still receive lists.",
+                           { "Agree (send and receive)", "Receive only" });
     if (c < 0) return;   // (closed: asked again next time)
     IniSetVideoKey("share_shader_lists", c == 0 ? "1" : "0");
     Log("options: shader lists: %s", c == 0 ? "share and receive" : "receive only");
